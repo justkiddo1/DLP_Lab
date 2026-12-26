@@ -26,6 +26,8 @@ def normalize(rule_id: str, value : str) -> str:
     """Cùng một giá trị viết khác định dạng thì phải ra cùng fingerprint."""
     if rule_id == "email":
         return value.strip().lower()
+    if rule_id in ("aws_access_key", "github_token", "private_key", "jwt", "generic_secret"):
+        return value # secret: giữ nguyên, ký tự đặc biệt cũng là một phần giá trị
     digits_or_alnum = re.sub(r"[^0-9A-Za-z]", "", value)
     if rule_id == "vn_phone" and digits_or_alnum.startswith("84"):
         return "0" + digits_or_alnum[2:]

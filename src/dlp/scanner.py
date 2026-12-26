@@ -9,11 +9,15 @@ from dlp.models import FileFinding, Finding
 import unicodedata
 from collections.abc import Collection, Iterator
 import logging
+from dlp.secrets import SECRET_RULES
 
 
 MIN_CONFIDENCE = 0.20
 
-TEXT_SUFFIXES = {".txt",".csv",".json",".log",".md"}
+TEXT_SUFFIXES = {".txt",".csv",".json",".log",".md",
+                 ".env",".yml",".yaml",".ini",".conf",".cfg",".toml",".properties",".xml",
+                 ".py",".js",".ts",".java",".php",".sh",".ps1",".sql",".pem",".key"}
+ALL_RULES = RULES + SECRET_RULES
 MAX_BYTES = 10 * 1024 * 1024 # bỏ qua file lớn hơn 10MB
 SAMPLE_BYTES = 64 * 1024
 
@@ -64,17 +68,19 @@ def find_in_text(text:str) -> list[Finding]:
     """Trả về mọi chỗ trong text khớp với một rule nào đó"""
     text = unicodedata.normalize("NFC",text)
     findings = []
-    for rule in RULES :
+    for rule in ALL_RULES :
         for m in rule.pattern.finditer(text):
-            conf = score(rule, text, m.start(), m.end())
+            group = "secret" if "secret" in rule.pattern.groupindex else 0
+            start, end = m.span(group)
+            conf = score(rule, text, start, end)
             if conf < MIN_CONFIDENCE:
                 continue
             findings.append(
                 Finding(
                     rule_id= rule.id,
-                    value= m.group(),
-                    start=m.start(),
-                    end=m.end(),
+                    value= m.group(group),
+                    start=start,
+                    end=end,
                     confidence= conf
                 )
             )
@@ -132,14 +138,18 @@ def _guarded(path: Path, stats: ScanStats | None) -> Iterator[FileFinding]:
     except OSError as exc:
         _record_error(path, exc, stats)
 
+def is_text_candicate(p: Path) -> bool:
+    name = p.name.lower()
+    return p.suffix.lower() in TEXT_SUFFIXES or name == ".env" or name.startswith(".env")
+
 def iter_path(path: Path, exclude: Collection[Path] = (), stats: ScanStats | None = None) -> Iterator[FileFinding]:
     if path.is_file():
-        yield from iter_file(path,stats)
+        yield from _guarded(path,stats)
         return
     for p in sorted(path.rglob("*")):
         if not p.is_file():
             continue
-        if p.suffix.lower() not in TEXT_SUFFIXES:
+        if not is_text_candicate(p):
             if stats is not None:
                 stats.skipped["unsupported_extension"] += 1
             continue

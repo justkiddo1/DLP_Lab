@@ -8,13 +8,14 @@ from dlp.fingerprint import get_key, occurrence_id, value_fingerprint
 from dlp.models import FileFinding
 from dlp.redact import mask
 from dlp.rules import RULES
+from dlp.secrets import SECRET_RULES
 
 SCHEMA_VERSION = "1" # đổi/xóa tên trường -> tăng số này
 ECS_VERSION = "8.11.0"
 # severity số theo kiểu ECS (0-100); rule lạ nhận mặc định.
 DEFAULT_SEVERITY = 50
-_RULE_NAMES = {r.id: r.description for r in RULES}
-_RULES_SEVERITY = {r.id: r.severity for r in RULES}
+_RULE_NAMES = {r.id: r.description for r in RULES + SECRET_RULES}
+_RULES_SEVERITY = {r.id: r.severity for r in RULES + SECRET_RULES}
 
 def severity_of(rule_id: str) -> str:
     """Severity 0-100 của rule (rule lạ nhận mặc định)."""
